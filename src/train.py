@@ -4,9 +4,8 @@ import torch
 def train_step(model, batch, optimizer, device):
     model.train()
     optimizer.zero_grad()
-    inputs = batch["input"].to(device)
-    labels = batch["labels"].float().unsqueeze(1).to(device)
-    _, loss = model(inputs, labels)
+    batch = {k: v.to(device) for k, v in batch.items()}
+    _, loss = model(**batch)
     loss.backward()
     optimizer.step()
     return loss.item()
@@ -23,13 +22,12 @@ def evaluate(model, test_loader, device):
     )
     with torch.no_grad():
         for batch in progress_bar:
-            inputs = batch["input"].to(device)
-            labels = batch["labels"].float().unsqueeze(1).to(device)
-            _, loss = model(inputs, labels)
+            batch = {k: v.to(device) for k, v in batch.items()}
+            _, loss = model(**batch)
             total_loss += loss.item()
     return total_loss / len(test_loader)
 
-def train_model(model, train_loader, test_loader, optimizer, scheduler, epochs, device):
+def train_model(model, train_loader, test_loader, optimizer, epochs, device, scheduler = None):
     model.to(device)
     training_progress = tqdm(
         total=epochs * len(train_loader),
