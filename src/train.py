@@ -11,6 +11,7 @@ def train_step(model, batch, optimizer, device):
     return loss.item()
 
 def evaluate(model, test_loader, device):
+    model = model.to(device)
     model.eval()
     total_loss = 0.0
     progress_bar = tqdm(

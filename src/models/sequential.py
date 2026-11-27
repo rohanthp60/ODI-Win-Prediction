@@ -1,45 +1,46 @@
 import torch
 import torch.nn as nn
 
-class LSTMModel(nn.Module):
-    def __init__(self, input_size, hidden_size, num_layers=1):
-        super(LSTMModel, self).__init__()
-        self.fc_input = nn.Linear(3, input_size)  # Adjust input size to match the LSTM input
-        self.lstm = nn.LSTM(input_size, hidden_size, batch_first=True, num_layers=num_layers)
-        self.fc = nn.Linear(hidden_size, 1)
-        self.loss_function = nn.BCEWithLogitsLoss(reduction='none')  
+from .mlp import MLPModel
 
-    def compute_loss(self, output, labels, loss_mask):
-        loss = self.loss_function(output, labels)
-        masked_loss = loss * loss_mask
-        return masked_loss.sum() / loss_mask.sum()
+def collate_fn(batch):
+    max_len = max(len(b['innings']) for b in batch)
+    dim = batch[0]['innings'].shape[-1]
+    batch_innings = torch.stack([
+        torch.concat((b['innings'], 
+        torch.ones(max_len - len(b['innings']), dim).float()))
+        for b in batch]).float()
+    batch_loss_mask = torch.stack([
+        torch.concat((
+            torch.ones(len(b["innings"])),
+            torch.zeros(max_len - len(b["innings"]))
+        ))
+        for b in batch
+    ]).float()
+    batch_labels = torch.tensor([b['labels'] for b in batch], dtype=torch.float32).unsqueeze(1).repeat(1, max_len)
+
+    return {
+        'innings': batch_innings,
+        'loss_mask': batch_loss_mask,
+        'labels': batch_labels
+    }
+
+class LSTMBaseLine(MLPModel):
+    def __init__(self, input_dim=8, hidden_dim=16, mid_dim=64, dropout=0):
+        super().__init__(input_dim=hidden_dim, mid_dim=mid_dim, dropout=dropout)
+        self.projector = nn.Linear(3, input_dim)
+        self.lstm = nn.LSTM(input_size=input_dim, hidden_size=hidden_dim, batch_first=True, dropout=dropout)
+    
+    def compute_loss(self, logits, loss_mask, labels):
+        loss_fn = nn.BCEWithLogitsLoss(reduction='none')
+        loss = loss_fn(logits, labels)
+        loss = loss * loss_mask
+        return loss.sum() / loss_mask.sum()
 
     def forward(self, innings, loss_mask, labels):
-        innings = self.fc_input(innings)
-        lstm_out, _ = self.lstm(innings)
-        output = self.fc(lstm_out)
-        loss = self.compute_loss(output.squeeze(-1), labels, loss_mask)
-        return {'loss': loss, 'logits': output.squeeze(-1)}
-
-class LSTMModelWithTeamEmbedding(LSTMModel):
-    def __init__(self, input_size, hidden_size, num_layers=1, num_teams=0, embedding_dim=8):
-        super(LSTMModelWithTeamEmbedding, self).__init__(input_size, hidden_size, num_layers)
-        self.team_embedding = nn.Embedding(num_teams, embedding_dim)
-        self.compute_team_features = nn.Linear(2 * embedding_dim, hidden_size)
-        self.fc_input = nn.Linear(3 + 2 * embedding_dim, input_size)  # Adjust input size to include team embeddings
-
-    def forward(self, innings, loss_mask, labels):
-        batting_team = innings[:, :, -2].long()
-        bowling_team = innings[:, :, -1].long()
-        batting_emb = self.team_embedding(batting_team)
-        bowling_emb = self.team_embedding(bowling_team)
-        team_features = torch.cat([batting_emb, bowling_emb], dim=-1)
-        team_features = self.compute_team_features(team_features)
-        team_features = team_features.permute(1, 0, 2)  # Adjust dimensions to match innings
-
-        state_features = innings[:, :, :-2]
-
-        lstm_out, _ = self.lstm(state_features, ())
-        output = self.fc(lstm_out)
-        loss = self.compute_loss(output.squeeze(-1), labels, loss_mask)
-        return {'loss': loss, 'logits': output.squeeze(-1)}
+        projected_innings = self.projector(innings)
+        lstm_out, _ = self.lstm(projected_innings)
+        logits = self.fc(lstm_out)
+        logits = logits.squeeze(-1)
+        loss = self.compute_loss(logits, loss_mask, labels)
+        return logits, loss

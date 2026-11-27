@@ -4,7 +4,12 @@ from data.filter import load_data, filter_with_nation_winners
 from data.preprocess import DatasetLoad
 from data.dataset import SecondInningsDataset
 from models.baseline import BaselineModel
-from train import train_model, evaluate
+try:
+    from .train import train_model, evaluate
+except ImportError as exc:
+    if exc.name not in {"train", "src"}:
+        raise
+    from train import train_model, evaluate
 
 batch_size = 128
 epochs = 30
