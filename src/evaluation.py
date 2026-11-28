@@ -1,3 +1,5 @@
+from typing import Literal
+
 import numpy as np
 import torch
 import torch.nn.functional as F
@@ -84,21 +86,32 @@ def _iter_trained_folds(
         yield model, test_loader
 
 
-def _get_batch_logits_labels_balls(model, batch, device, sequential):
+def _get_batch_logits_labels_balls(
+    model, batch, device, sequential, ball_coordinate="balls_left"
+):
+    if ball_coordinate not in {"balls_left", "balls_played"}:
+        raise ValueError(f"Unknown ball coordinate: {ball_coordinate}")
+
     if sequential:
         batch = {key: value.to(device) for key, value in batch.items()}
         logits, _ = model(**batch)
         valid_mask = batch["loss_mask"].bool()
+        ball_values = batch["innings"][..., 2][valid_mask] * 300
+        if ball_coordinate == "balls_left":
+            ball_values = 300 - ball_values
         return (
             logits[valid_mask],
             batch["labels"][valid_mask],
-            300 - batch["innings"][..., 2][valid_mask] * 300,
+            ball_values,
         )
 
     x = batch["x"].to(device)
     labels = batch["y"].to(device)
     logits, _ = model(x, labels)
-    return logits, labels, 300 - x[:, 2] * 300
+    ball_values = x[:, 2] * 300
+    if ball_coordinate == "balls_left":
+        ball_values = 300 - ball_values
+    return logits, labels, ball_values
 
 
 def evaluate_metrics(
@@ -113,6 +126,7 @@ def evaluate_metrics(
     dataset_config=None,
     batch_size=1024,
     epochs=10,
+    ball_coordinate: Literal["balls_left", "balls_played"] = "balls_left",
 ):
     metrics = []
     sequential = collate_fn is not None
@@ -139,7 +153,7 @@ def evaluate_metrics(
             for batch in test_loader:
                 logits, batch_labels, batch_balls = (
                     _get_batch_logits_labels_balls(
-                        model, batch, device, sequential
+                        model, batch, device, sequential, ball_coordinate
                     )
                 )
                 probs.append(torch.sigmoid(logits).cpu())

@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from src.logistic_evaluation import evaluate_logistic_regression
+from src.logistic_evaluation import _to_balls_played, evaluate_logistic_regression
 
 
 def test_logistic_evaluation_reports_fold_metrics_and_balls_left_losses():
@@ -56,3 +56,15 @@ def test_logistic_evaluation_indexes_first_innings_by_balls_played():
     assert ball_losses["counts"][61] == 1
     assert ball_losses["counts"][151] == 1
     assert ball_losses["counts"][271] == 1
+
+
+def test_logistic_phase_coordinate_conversion():
+    balls_played = np.array([0, 60, 150, 270])
+    balls_left = 300 - balls_played
+
+    np.testing.assert_array_equal(
+        _to_balls_played(balls_played, "balls_played"), balls_played
+    )
+    np.testing.assert_array_equal(
+        _to_balls_played(balls_left, "balls_left"), balls_played
+    )

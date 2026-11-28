@@ -87,6 +87,12 @@ def _average_metric(fold_metrics, metric):
     return float(np.mean(values)) if values else None
 
 
+def _to_balls_played(balls, ball_coordinate):
+    if ball_coordinate == "balls_played":
+        return balls
+    return 300 - balls
+
+
 def evaluate_logistic_regression(
     data,
     test_splits,
@@ -144,15 +150,16 @@ def evaluate_logistic_regression(
             )
         )
         fold_balls = ball_indices[test_indices]
+        phase_balls = _to_balls_played(fold_balls, ball_coordinate)
         metrics = _phase_scores(
-            y_test, probabilities, fold_balls, threshold=threshold
+            y_test, probabilities, phase_balls, threshold=threshold
         )
         metrics["log_loss"] = float(
             log_loss(y_test, probabilities, labels=[0, 1])
         )
         metrics["phases"] = [
             _phase_scores(
-                y_test, probabilities, fold_balls, phase=phase, threshold=threshold
+                y_test, probabilities, phase_balls, phase=phase, threshold=threshold
             )
             for phase in range(len(PHASE_BALLS))
         ]

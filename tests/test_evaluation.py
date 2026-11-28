@@ -74,6 +74,31 @@ def test_phases_include_exact_configured_ball_boundaries():
         assert scores["auc"] == 1.0
 
 
+def test_batch_ball_coordinates_are_converted_to_balls_played():
+    data = [
+        {"runs": 0, "wickets": 1, "balls": 30, "labels": 0},
+        {"runs": 10, "wickets": 2, "balls": 270, "labels": 1},
+    ]
+    batch = next(
+        iter(
+            torch.utils.data.DataLoader(
+                WinPredictionDatasetMLP(data), batch_size=2
+            )
+        )
+    )
+    model = FixedLogitModel()
+
+    _, _, balls_played = evaluation._get_batch_logits_labels_balls(
+        model, batch, "cpu", sequential=False, ball_coordinate="balls_played"
+    )
+    _, _, converted_balls_left = evaluation._get_batch_logits_labels_balls(
+        model, batch, "cpu", sequential=False, ball_coordinate="balls_left"
+    )
+
+    np.testing.assert_allclose(balls_played.numpy(), [30, 270])
+    np.testing.assert_allclose(converted_balls_left.numpy(), [270, 30])
+
+
 def test_fold_metrics_and_per_ball_losses(monkeypatch):
     monkeypatch.setattr(evaluation, "train_model", _skip_training)
     data = _small_fold_data()
