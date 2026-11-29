@@ -1,8 +1,53 @@
 # Cricket Win Prediction — Full Report
 
+## Abstract
+This study evaluates whether neural models improve one-day international (ODI) cricket win prediction over logistic regression, and whether batter-level information or sequential match-state data provide additional benefit. Using 2,040 Cricsheet matches, we compare logistic regression, a multilayer perceptron (MLP), an MLP augmented with batter statistics, and a long short-term memory (LSTM) model. First and second innings are modeled separately, with performance assessed using five-fold cross-validation grouped by match.
+
+In the first innings, the MLP achieved a log loss of 0.6025, a small improvement over the best logistic variant (0.6046). In the second innings, the MLP with batter statistics performed best, with a log loss of 0.3659, AUC of 0.9147, and accuracy of 0.8271, modestly improving on the run-by-balls logistic baseline. The LSTM did not outperform the MLP in either innings. Overall, neural models offered limited gains, with results varying by innings and model; the clearest consistent advantage appeared in late first-innings predictions. 
+
+
 ## Setup
 
 The dataset, split, class-count, and configuration details are summarized in the T6 appendix tables.
+
+## Methodology
+Cricsheet data consists of ball-by-ball data of every cricket match played. It consists of all international, list-A and club level matches. Here we aim to determin probability of winning the match, given in any match state. We denote any match state of a given match by triples (runs, balls, wickets). Their meaning varies depending on which inning it is:
+For the first innings:
+ - runs: Runs scored
+ - wickets: Wicket lost
+ - balls: Legal balls played
+
+For the second:
+ - runs: Runs left to chase
+ - wickets: Wickets left
+ - balls: Legal balls left
+
+We focus on ODI matches among all the types. There were over 3,000 matches data. After excluding:
+ - Matches with no result
+ - Reduced overs
+ - Womens matches
+ - Matches involving any other team apart from national teams
+
+We get down to about 2,000 matches.
+
+### Data Preprocessing
+The dataset in it's raw form was not suitable. Each had information on deliveries individually:
+ - Runs scored off it
+ - Extras
+ - Wickets
+
+It had no running score board. And the deliveries where grouped by overs.
+To get the match-state tripples, we had to iterate through each over, check if it's legal delivery or it's wickets, and we had to update the match states and record them. We had to pay special attention not to split the data to train and test right away, as there was a risk data from single innings could go into train and test set. After collecting each state to it's one match array, we split the data by match instead of the states, then decomposed each match into individual states.
+
+
+
+### Model Selection
+Intially, Logistic Regression was tried. Then we added complexity introducing a deep neural network. LSTM was also tried, because we thought it would be easier to predict a match from it's given state, if we had information on how we got to that state. And lastly, we tried injecting batters-performance information in each state to make predictions better.
+
+We evaluated the losses of each model config across 5 folds. We selected the best config for each model based on mean loss across 5 folds. Then we compared these models, and found complex models although had positive gains over Logistic, but the gains were too small to be significant.
+
+
+
 
 ## Main comparison
 

@@ -1,10 +1,13 @@
 # Cricket Win Prediction
 
-**Research question:** Can match-state and batter-aware neural models improve cricket win prediction over logistic regression across innings and stages of play?
+**Question:** Can match-state and batter-aware neural models improve cricket win prediction over logistic regression across innings and stages of play?
 
 ## Headline result
 
-All four models perform similarly overall. In the first innings, the neural gain over raw logistic regression is negligible (log-loss improvement 0.0021 for the MLP), but AUC improvement is consistent across all 5 folds in balls 241–300: +0.0201 for MLP, +0.0197 for MLP + batter stats, and +0.0164 for LSTM. In the second innings, MLP + batter stats is best (log loss 0.3659, AUC 0.9147, accuracy 0.8271) and beats Logistic (run-by-balls) in all 5 folds on all three metrics. The LSTM adds nothing over the MLP.
+All four models perform similarly overall. In the first innings, the best neural model (MLP) improves log loss over the better logistic variant (raw) by only 0.0021, though it does so in all 5 folds. The one pattern repeated across all three neural models is late in the innings: in balls 241–300, AUC is higher than run-by-balls logistic in all 5 folds (+0.0201 MLP, +0.0197 MLP + batter stats, +0.0164 LSTM; the raw variant was not evaluated on phase metrics). In the second innings, MLP + batter stats is best (log loss 0.3659, AUC 0.9147, accuracy 0.8271), beating run-by-balls logistic in all 5 folds on all three metrics, though modestly (AUC +0.0054, accuracy +0.0040). The LSTM did not improve on the MLP in either innings.
+
+Prediction is hardest early in the first innings (phase 1 AUC about 0.63, loss near 0.69 at the first ball, as expected when the match is still open) and gets easier as balls are played. In the second innings, early phases are already predictable (AUC about 0.85) because the target is known.
+
 
 ## Results at a glance
 
@@ -103,7 +106,11 @@ Run the notebooks in their repository-numbered workflow order, then generate the
 - [10_logistic_evaluation.ipynb](notebooks/10_logistic_evaluation.ipynb)
 - [11_evaluation_metrics.ipynb](notebooks/11_evaluation_metrics.ipynb)
 - [12_probability_bins.ipynb](notebooks/12_probability_bins.ipynb)
+- [13_wicket_impact.ipynb](notebooks/13_wicket_impact.ipynb)
 - `report/make_report.py`
+
+## Future Work
+I have hypothesized that a cricket match cannot be reliably predicted with triple (runs, wickets, balls) alone. We need other other information regarding batter's career, recent form, and the bowlers respectively. We also need to know the type of pitch, weather conditions (if it's windy or overcast). I don't expect the gains to be significant as, attempting to include these informations will cause rise in number of features, and there are not enough data (curse of dimensionality). It's rare for any player to play hundreds of matches in his entire career.
 
 ## Full report
 
